@@ -46,9 +46,9 @@ Depuis le contrôle initial, les photos d’offres, les codes promotionnels et l
 
 ## Recherche de secrets
 
-Ce dépôt local ne contient aucun commit référencé et aucun dépôt distant configuré. L’examen a inclus les 89 objets Git trouvés au moment du contrôle, dont 63 contenus de fichiers, ainsi que les fichiers du projet hors dépendances, données, journaux et dossiers temporaires. La recherche a utilisé des motifs de clés de fournisseurs, jetons, clés privées, affectations de secrets et URL avec identifiants. Elle peut manquer une valeur de format inhabituel.
+L’examen initial a inclus les 89 objets Git trouvés au moment du contrôle, dont 63 contenus de fichiers, ainsi que les fichiers du projet hors dépendances, données, journaux et dossiers temporaires. Avant de rendre le dépôt public, un contrôle supplémentaire a parcouru tous les objets Git référencés et les fichiers suivis. Aucun fichier `.env`, base SQLite, clé privée ou jeton de fournisseur connu n’y a été détecté. La recherche a utilisé des motifs de clés de fournisseurs, jetons, clés privées, affectations de secrets et URL avec identifiants. Elle peut manquer une valeur de format inhabituel.
 
-Les références détectées comprennent un ancien mot de passe partagé de démonstration, des exemples de configuration et d’anciennes valeurs de secours. Le serveur refuse les accès partagés et utilise des sessions révocables. Aucune clé réelle de service externe n’a été identifiée pour révocation. Les archives distantes et les comptes de prestataires ne font pas partie du dépôt disponible.
+Les références détectées comprennent un ancien mot de passe partagé de démonstration, des exemples de configuration et d’anciennes valeurs de secours. Le serveur refuse les accès partagés et utilise des sessions révocables. Aucune clé réelle de service externe n’a été identifiée pour révocation. Les comptes de prestataires ne font pas partie du contrôle.
 
 ## Exploitation
 

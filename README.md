@@ -74,13 +74,13 @@ La base de données reste sur cet ordinateur dans `data/`. Une adresse HTTPS tem
 
 Les accès locaux de démonstration ne sont pas transférés au service public. Le premier administrateur est créé depuis `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` sur une nouvelle base locale. Le serveur retire ensuite le mot de passe initial de son environnement. Vérifiez la connexion, une commande, une photo et l’activation de l’application d’authentification sur l’adresse publique avant de diffuser le lien.
 
-Pour activer l’administrateur de la prévisualisation locale, exécutez ces commandes dans un terminal privé du projet, puis ouvrez le lien affiché pour choisir votre mot de passe. Remplacez l’adresse HTTPS si le tunnel a changé.
+Pour activer l’administrateur de la prévisualisation locale, exécutez ces commandes dans un terminal privé du projet, puis ouvrez le lien affiché pour choisir votre mot de passe. Remplacez l’adresse HTTPS et l’adresse e-mail d’exemple par celles de votre instance.
 
 ```powershell
 $env:NODE_ENV = 'production'
-$env:APP_ORIGIN = 'https://ranger-relate-knight-klein.trycloudflare.com'
+$env:APP_ORIGIN = 'https://votre-adresse-https.example'
 $env:DATABASE_PATH = (Resolve-Path 'data/marchelink.public-preview.sqlite').Path
-npm.cmd run reset-link -- gregorynouebissi@gmail.com
+npm.cmd run reset-link -- adresse-admin@example.com
 ```
 
 Le lien expire après 15 minutes. Ce terminal n’a pas besoin de connaître le mot de passe initial créé au premier démarrage.
