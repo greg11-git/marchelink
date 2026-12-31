@@ -1,0 +1,23 @@
+{
+  "name": "marchelink",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Marchélink — une place de marché B2B panafricaine pour les entreprises.",
+  "scripts": {
+    "build:css": "tailwindcss -i ./styles/experience.css -o ./public/experience.css --minify",
+    "start": "node server.js",
+    "reset-link": "node recovery.js",
+    "test": "node --test test/*.test.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}

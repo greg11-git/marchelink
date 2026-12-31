@@ -1,0 +1,11 @@
+{
+  "name": "Marchélink — Marché B2B africain",
+  "short_name": "Marchélink",
+  "description": "Achats, ventes et livraisons entre entreprises africaines.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10140f",
+  "theme_color": "#10140f"
+}

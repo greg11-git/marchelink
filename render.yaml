@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Requires a paid web instance with a persistent disk. Keep one instance for SQLite.
+services:
+  - type: web
+    name: marchelink
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    autoDeploy: false
+    disk:
+      name: marchelink-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_PATH
+        value: /opt/render/project/src/data/marchelink.production.sqlite
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: OTP_RESEND_API_KEY
+        sync: false
+      - key: OTP_FROM_EMAIL
+        sync: false
