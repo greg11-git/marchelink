@@ -30,7 +30,7 @@ const icons = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6-4.4-4.3 6.1-.9L12 3Z"/>'
 };
 const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.grid}</svg>`;
-const state = { user: null, data: null, tab: 'overview', authMode: 'login', otpEmail: '', registerRole: 'buyer', category: 'Tout', supplierId: null, search: '', supplierSearch: '', supplierCategory: 'Tous les secteurs', orderFilter: 'Toutes', conversation: null, modal: null, saving: false, inboxTimer: null, inboxBusy: false, seenMessageIds: new Set() };
+const state = { user: null, data: null, tab: 'overview', authMode: 'login', totpChallenge: '', registerRole: 'buyer', category: 'Tout', supplierId: null, search: '', supplierSearch: '', supplierCategory: 'Tous les secteurs', orderFilter: 'Toutes', conversation: null, modal: null, saving: false, inboxTimer: null, inboxBusy: false, seenMessageIds: new Set() };
 const esc = (value = '') => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
 const fmtMoney = (value, currency = 'XAF') => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(value || 0))} ${currency === 'XAF' || currency === 'XOF' ? 'FCFA' : currency}`;
@@ -449,7 +449,8 @@ function analyticsPage() {
 }
 function settingsPage() {
   const user = state.user;
-  return `${pageHeading('Votre entreprise', 'Les bons détails font le lien.', 'Gérez votre profil, votre secteur et votre marché de référence.')}
+  const totpButton = `<button class="btn btn-secondary" data-action="totp-note">${state.data.totpEnabled ? 'Gérer le code de connexion' : 'Activer le code de connexion'}</button>`;
+  return `${pageHeading('Votre entreprise', 'Les bons détails font le lien.', 'Gérez votre profil, votre secteur et votre marché de référence.', totpButton)}
     <section class="settings-grid"><aside class="panel settings-menu"><button class="settings-link active" data-action="profile-focus">${icon('user', 14)} &nbsp; Profil entreprise</button><button class="settings-link" data-action="security-note">${icon('shield', 14)} &nbsp; Connexion & sécurité</button></aside>
       <article class="panel settings-card"><h2>Informations professionnelles</h2><p>Ces informations apparaissent dans vos échanges et vos offres.</p><form data-form="settings"><div class="form-grid"><div class="field"><label for="setting-name">Votre nom</label><input id="setting-name" name="name" value="${esc(user.name)}" required maxlength="80" /></div><div class="field"><label for="setting-company">Nom de l’entreprise</label><input id="setting-company" name="company" value="${esc(user.company)}" required maxlength="100" /></div><div class="field"><label for="setting-email">Adresse e-mail</label><input id="setting-email" value="${esc(user.email)}" disabled /></div><div class="field"><label for="setting-role">Votre rôle</label><input id="setting-role" value="${roleLabel(user.role)}" disabled /></div><div class="field"><label for="setting-type">Secteur d’activité</label><input id="setting-type" name="businessType" value="${esc(user.businessType || 'Entreprise')}" maxlength="80" /></div><div class="field"><label for="setting-country">Pays</label><select id="setting-country" name="country">${countryOptions(user.country)}</select></div><div class="field"><label for="setting-location">Ville, région ou zone</label><input id="setting-location" name="location" value="${esc(user.location)}" required maxlength="100" /></div><div class="field"><label for="setting-currency">Devise de référence</label><select id="setting-currency" name="currency">${currencyOptions(user.currency || 'XAF')}</select></div></div><div class="notice">${icon('globe', 13)} &nbsp; La devise de référence sert aux indicateurs de votre compte. Les offres gardent la devise publiée par le fournisseur.</div><div class="settings-actions"><button class="btn btn-primary">Enregistrer les modifications</button></div></form><div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px;display:flex;justify-content:space-between;align-items:center"><div><strong style="font-size:10px">Session Marchélink</strong><div style="color:#8a9486;font-size:9px;margin-top:4px">Connecté en tant que ${esc(user.email)}</div></div><button class="btn btn-danger btn-sm" data-action="logout">${icon('arrowRight', 13)} Se déconnecter</button></div></article></section>`;
 }
@@ -479,20 +480,30 @@ function renderAuth() {
       </form></section></main>`;
     return;
   }
-  if (state.authMode === 'otp' || state.authMode === 'otp-verify') {
-    const verify = state.authMode === 'otp-verify';
-    app.innerHTML = `<main class="auth-shell"><section class="auth-visual"><div class="auth-brand"><span class="brand-icon">m.</span>marchélink</div><div class="auth-model" aria-hidden="true">${cargoScene()}</div></section><section class="auth-form-side"><form class="auth-form" data-form="${verify ? 'otp-verify' : 'otp-request'}"><div class="eyebrow">Connexion sécurisée</div><h2>${verify ? 'Saisissez votre code' : 'Recevoir un code'}</h2><p>${verify ? 'Le code a été envoyé à votre adresse. Il expire dans 10 minutes.' : 'Un code personnel à six chiffres vous sera envoyé par courriel.'}</p><div class="field"><label for="otp-email">Adresse e-mail</label><input id="otp-email" name="email" type="email" autocomplete="email" value="${esc(state.otpEmail)}" required></div>${verify ? '<div class="field"><label for="otp-code">Code à six chiffres</label><input id="otp-code" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>' : ''}<button class="btn btn-primary auth-submit">${verify ? 'Se connecter' : 'Envoyer le code'}</button><div class="auth-switch"><button type="button" data-auth-mode="login">Retour au mot de passe</button></div></form></section></main>`;
+  if (state.authMode === 'totp-challenge') {
+    app.innerHTML = `<main class="auth-shell"><section class="auth-visual"><div class="auth-brand"><span class="brand-icon">m.</span>marchélink</div><div class="auth-model" aria-hidden="true">${cargoScene()}</div></section><section class="auth-form-side"><form class="auth-form" data-form="totp-challenge"><div class="eyebrow">Deuxième étape</div><h2>Code de votre application</h2><p>Ouvrez votre application d’authentification et saisissez son code à six chiffres. Cette demande expire dans cinq minutes.</p><div class="field"><label for="totp-code">Code à six chiffres</label><input id="totp-code" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div><button class="btn btn-primary auth-submit">Terminer la connexion</button><div class="auth-switch"><button type="button" data-auth-mode="login">Recommencer</button></div></form></section></main>`;
     return;
   }
   const registering = state.authMode === 'register';
   app.innerHTML = `<main class="auth-shell"><section class="auth-visual"><div class="auth-brand"><span class="brand-icon">m.</span><span>marché<span style="color:var(--lime)">link</span></span></div><div class="auth-model" aria-hidden="true">${cargoScene()}</div><div class="auth-copy"><div class="eyebrow">Le marché africain à portée de main</div><h1>Le continent échange.<br />Les entreprises grandissent.</h1><p>Des offres professionnelles, des partenaires de confiance et une nouvelle façon de s’approvisionner à l’échelle africaine.</p><div class="auth-stat"><div><strong>Tous secteurs</strong><span>commerce, services, industrie</span></div><div><strong>Multi-marchés</strong><span>du local au transfrontalier</span></div><div><strong>En confiance</strong><span>à chaque transaction</span></div></div></div></section><section class="auth-form-side"><form class="auth-form" data-form="auth"><div class="eyebrow">Marchélink professionnel</div><h2>${registering ? 'Entrez dans le réseau.' : 'Ravi de vous retrouver.'}</h2><p>${registering ? 'Créez un espace pour votre entreprise et votre activité.' : 'Connectez-vous pour retrouver votre activité.'}</p>${registering ? `<div class="auth-tabs"><button type="button" class="auth-tab ${state.registerRole === 'buyer' ? 'active' : ''}" data-role="buyer">Je suis acheteur</button><button type="button" class="auth-tab ${state.registerRole === 'seller' ? 'active' : ''}" data-role="seller">Je suis fournisseur</button></div><div class="field"><label for="auth-name">Votre nom</label><input id="auth-name" name="name" placeholder="Votre nom complet" required minlength="2" maxlength="80" /></div><div class="field"><label for="auth-company">Entreprise</label><input id="auth-company" name="company" placeholder="Nom de votre entreprise" required minlength="2" maxlength="100" /></div><div class="field"><label for="auth-business">Secteur d’activité</label><input id="auth-business" name="businessType" placeholder="Commerce, restauration, construction, industrie…" maxlength="80" /></div>` : ''}<div class="field"><label for="auth-email">Adresse e-mail</label><input id="auth-email" name="email" type="email" autocomplete="email" placeholder="vous@entreprise.com" required /></div><div class="field"><label for="auth-password">Mot de passe</label><input id="auth-password" name="password" type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" placeholder="${registering ? '15 caractères minimum' : 'Votre mot de passe'}" required ${registering ? 'minlength="15" maxlength="256"' : ''} /></div>${registering ? `<div class="form-grid"><div class="field"><label for="auth-phone">Téléphone professionnel</label><input id="auth-phone" name="phone" type="tel" placeholder="+237 …" maxlength="30" /></div><div class="field"><label for="auth-country">Pays</label><select id="auth-country" name="country">${countryOptions('Cameroun')}</select></div><div class="field"><label for="auth-location">Ville, région ou zone</label><input id="auth-location" name="location" placeholder="Douala, Littoral" value="Douala, Cameroun" maxlength="100" /></div><div class="field"><label for="auth-currency">Devise de référence</label><select id="auth-currency" name="currency">${currencyOptions('XAF')}</select></div></div>` : ''}<button class="btn btn-primary auth-submit">${registering ? 'Créer mon espace' : 'Se connecter'} ${icon('arrowRight', 14)}</button><div class="auth-switch">${registering ? 'Vous avez déjà un compte ?' : 'Vous découvrez Marchélink ?'} <button type="button" data-auth-mode="${registering ? 'login' : 'register'}">${registering ? 'Se connecter' : 'Créer un compte'}</button></div>${registering ? `<div class="notice">Les fournisseurs sont validés manuellement avant publication de leurs offres. Les comptes acheteurs peuvent explorer le marché immédiatement.</div>` : `<details class="auth-switch"><summary>Mot de passe oublié ?</summary><p>Demandez un lien personnel à l’administrateur de Marchélink. Il sera valable 15 minutes et utilisable une seule fois.</p></details>`}</form></section></main>`;
-  if (!registering) app.innerHTML = app.innerHTML.replace('<div class="auth-switch">', '<div class="auth-switch"><button type="button" data-auth-mode="otp">Se connecter avec un code reçu par courriel</button></div><div class="auth-switch">');
 }
 function modalShell(title, subtitle, body, footer = '', wide = false) {
   return `<div class="modal-backdrop" data-action="backdrop"><section class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><header class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="close-btn" data-action="close-modal" aria-label="Fermer">${icon('close', 14)}</button></header><div class="modal-body">${body}</div>${footer ? `<footer class="modal-foot">${footer}</footer>` : ''}</section></div>`;
 }
 function renderModal() {
   const modal = state.modal; const product = state.data.products.find((item) => item.id === modal.productId);
+  if (modal.type === 'totp-setup') {
+    const body = `<form data-form="totp-setup" id="totp-setup-form"><p>Votre mot de passe est demandé avant d’activer la deuxième étape de connexion.</p><div class="field"><label for="totp-password">Mot de passe actuel</label><input id="totp-password" type="password" name="currentPassword" autocomplete="current-password" required></div></form>`;
+    return modalShell('Application d’authentification', 'Les codes fonctionnent sans courriel et changent toutes les 30 secondes.', body, '<button class="btn btn-secondary" data-action="close-modal">Annuler</button><button class="btn btn-primary" type="submit" form="totp-setup-form">Continuer</button>');
+  }
+  if (modal.type === 'totp-enroll') {
+    const body = `<p>Ajoutez un compte Marchélink dans votre application d’authentification avec cette clé personnelle. Conservez-la en privé.</p><div class="notice" style="overflow-wrap:anywhere"><strong>${esc(modal.secret)}</strong></div><form data-form="totp-confirm" id="totp-confirm-form"><div class="field"><label for="totp-confirm-code">Code affiché dans l’application</label><input id="totp-confirm-code" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div></form>`;
+    return modalShell('Confirmer votre application', 'Votre code sera exigé après le mot de passe lors des prochaines connexions.', body, '<button class="btn btn-secondary" data-action="close-modal">Annuler</button><button class="btn btn-primary" type="submit" form="totp-confirm-form">Activer la protection</button>');
+  }
+  if (modal.type === 'totp-disable') {
+    const body = `<form data-form="totp-disable" id="totp-disable-form"><div class="field"><label for="totp-disable-password">Mot de passe actuel</label><input id="totp-disable-password" type="password" name="currentPassword" autocomplete="current-password" required></div></form>`;
+    return modalShell('Désactiver les codes', 'Toutes vos sessions seront fermées.', body, '<button class="btn btn-secondary" data-action="close-modal">Annuler</button><button class="btn btn-danger" type="submit" form="totp-disable-form">Désactiver</button>');
+  }
   if (modal.type === 'create-promo') {
     const body = `<form data-form="create-promo" id="promo-form"><div class="form-grid"><div class="field"><label for="promo-code">Code</label><input id="promo-code" name="code" minlength="4" maxlength="32" pattern="[A-Za-z0-9_-]{4,32}" required placeholder="BIENVENUE10"></div><div class="field"><label for="promo-percent">Remise en %</label><input id="promo-percent" name="percent" type="number" min="1" max="50" required></div><div class="field"><label for="promo-uses">Nombre maximum d’utilisations</label><input id="promo-uses" name="maxUses" type="number" min="1" max="100000" required></div><div class="field"><label for="promo-expires">Expiration</label><input id="promo-expires" name="expiresAt" type="datetime-local" required></div></div></form>`;
     return modalShell('Créer un code promotionnel', 'La remise est calculée sur les produits au moment de la commande.', body, '<button class="btn btn-secondary" data-action="close-modal">Annuler</button><button class="btn btn-primary" type="submit" form="promo-form">Créer le code</button>');
@@ -673,6 +684,7 @@ document.addEventListener('click', async (event) => {
       case 'logout': await logout(); break;
       case 'profile-focus': document.querySelector('#setting-name')?.focus(); break;
       case 'security-note': state.modal = { type: 'password' }; renderApp(); break;
+      case 'totp-note': state.modal = { type: state.data.totpEnabled ? 'totp-disable' : 'totp-setup' }; renderApp(); break;
       case 'clear-supplier': state.supplierId = null; renderApp(); break;
       case 'invite-courier': state.modal = { type: 'invite-courier' }; renderApp(); break;
       case 'create-promo': state.modal = { type: 'create-promo' }; renderApp(); break;
@@ -739,11 +751,18 @@ document.addEventListener('submit', async (event) => {
     } else if (form.dataset.form === 'create-promo') {
       await request('/api/admin/promos', { method: 'POST', body: JSON.stringify(values) });
       state.modal = null; await refresh(); renderApp(); toast('Code promotionnel créé.');
-    } else if (form.dataset.form === 'otp-request') {
-      await request('/api/auth/otp/request', { method: 'POST', body: JSON.stringify(values) });
-      state.otpEmail = values.email; state.authMode = 'otp-verify'; renderAuth(); toast('Si ce compte existe, le code a été envoyé.');
-    } else if (form.dataset.form === 'otp-verify') {
-      await request('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(values) });
+    } else if (form.dataset.form === 'totp-setup') {
+      const setup = await request('/api/auth/totp/setup', { method: 'POST', body: JSON.stringify(values) });
+      state.modal = { type: 'totp-enroll', secret: setup.secret }; renderApp();
+    } else if (form.dataset.form === 'totp-confirm') {
+      await request('/api/auth/totp/confirm', { method: 'POST', body: JSON.stringify(values) });
+      state.modal = null; await refresh(); renderApp(); toast('Code de connexion activé.');
+    } else if (form.dataset.form === 'totp-disable') {
+      await request('/api/auth/totp/disable', { method: 'POST', body: JSON.stringify(values) });
+      showLogin(); toast('Code désactivé. Reconnectez-vous.');
+    } else if (form.dataset.form === 'totp-challenge') {
+      await request('/api/auth/totp/complete', { method: 'POST', body: JSON.stringify({ otp: values.otp, token: state.totpChallenge }) });
+      state.totpChallenge = '';
       await refresh(false); renderApp(); startInboxPolling(); toast('Bienvenue sur Marchélink.');
     } else if (form.dataset.form === 'password') {
       if (values.password !== values.confirmation) return toast('Les deux mots de passe doivent correspondre.', 'error');
@@ -756,8 +775,10 @@ document.addEventListener('submit', async (event) => {
       showLogin();
       toast('Mot de passe enregistré. Vous pouvez vous connecter.');
     } else if (form.dataset.form === 'auth') {
-      if (state.authMode === 'login') await request('/api/auth/login', { method: 'POST', body: JSON.stringify(values) });
-      else await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ ...values, role: state.registerRole }) });
+      if (state.authMode === 'login') {
+        const login = await request('/api/auth/login', { method: 'POST', body: JSON.stringify(values) });
+        if (login.requiresOtp) { state.totpChallenge = login.challenge; state.authMode = 'totp-challenge'; renderAuth(); return; }
+      } else await request('/api/auth/register', { method: 'POST', body: JSON.stringify({ ...values, role: state.registerRole }) });
       await refresh(false); renderApp(); startInboxPolling(); toast(`Bienvenue sur Marchélink, ${state.user.name.split(' ')[0]}.`);
     } else if (form.dataset.form === 'create-product') await submitProduct(form);
     else if (form.dataset.form === 'edit-product') await submitProduct(form, true);

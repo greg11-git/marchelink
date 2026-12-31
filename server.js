@@ -6,6 +6,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const security = require('./security');
 const { createFeatures } = require('./features');
+const { createAuthenticator } = require('./authenticator');
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const { origin: ORIGIN, database: STORE_PATH, port: PORT, host: HOST } = security.configuration();
 const DEMO_IDS = new Set(['usr_admin', 'usr_buyer', 'usr_producer', 'usr_courier', 'usr_supplier_ng']);
@@ -15,6 +16,7 @@ const LEGACY_JSON_PATH = path.join(path.dirname(STORE_PATH), 'store.json');
 if (process.platform !== 'win32') process.umask(0o077);
 const sqlite = new DatabaseSync(STORE_PATH);
 const features = createFeatures(sqlite);
+const authenticator = createAuthenticator(sqlite, STORE_PATH);
 if (process.platform !== 'win32') fs.chmodSync(STORE_PATH, 0o600);
 sqlite.exec(`
   PRAGMA foreign_keys = ON;
@@ -297,7 +299,7 @@ function bootstrap(user) {
   const month = now().slice(0, 7);
   const monthValue = relevant.filter(item => item.createdAt.startsWith(month) && item.currency === (user.currency || 'XAF') &&
     !['cancelled', 'rejected'].includes(item.status)).reduce((sum, item) => sum + item.total, 0);
-  const result = { revision: loadedRevision, user: safeUser(user), products, orders, conversations, stats: {
+  const result = { revision: loadedRevision, user: safeUser(user), totpEnabled: authenticator.enabled(user.id), products, orders, conversations, stats: {
     productCount: user.role === 'seller' ? ownProducts.length : products.length,
     activeOrders: orders.filter((item) => ['pending_supplier', 'awaiting_buyer_approval', 'accepted', 'preparing', 'ready_for_pickup', 'out_for_delivery'].includes(item.status)).length,
     pendingOrders: user.role === 'seller' ? received.filter((item) => item.status === 'pending_supplier').length : 0,
@@ -391,34 +393,17 @@ async function api(req, res, url) {
     }
     if (upgrade) { Object.assign(active, upgrade); persist(); }
     sessions.reset(key);
+    if (authenticator.enabled(active.id)) return send(res, 200, { requiresOtp: true, challenge: authenticator.challenge(active.id) });
     return send(res, 200, { user: safeUser(active) }, sessions.login(req, active.id));
   }
-  if (route === '/api/auth/otp/request' && req.method === 'POST') {
+  if (route === '/api/auth/totp/complete' && req.method === 'POST') {
     req.area = 'login';
-    security.onlyFields(input, ['email']);
-    if (!process.env.OTP_RESEND_API_KEY || !process.env.OTP_FROM_EMAIL) return fail(res, 503, 'La connexion par code attend la configuration du service de courriel.');
-    const email = asText(input.email, 254).toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 400, 'Adresse e-mail invalide.');
-    sessions.limit('otp-request:' + email, 3, 15 * 60_000);
-    const account = db.users.find(item => item.email.toLowerCase() === email && item.status === 'ACTIVE' && !item.requiresSetup);
-    if (account) {
-      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-      const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.OTP_RESEND_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.OTP_FROM_EMAIL, to: [email], subject: 'Votre code de connexion Marchélink', text: 'Votre code de connexion est ' + code + '. Il expire dans 10 minutes.' }), signal: AbortSignal.timeout(8000) });
-      if (!response.ok) return fail(res, 503, 'Envoi du code momentanément indisponible.');
-      features.issueOtp(email, code);
-    }
-    return send(res, 200, { ok: true });
-  }
-  if (route === '/api/auth/otp/verify' && req.method === 'POST') {
-    req.area = 'login';
-    security.onlyFields(input, ['email', 'otp']);
-    const email = asText(input.email, 254).toLowerCase();
-    sessions.limit('otp-verify:' + email, 8, 15 * 60_000);
-    if (!/^\d{6}$/.test(input.otp || '') || !features.consumeOtp(email, input.otp)) return fail(res, 401, 'Code incorrect ou expiré.');
-    const account = db.users.find(item => item.email.toLowerCase() === email && item.status === 'ACTIVE' && !item.requiresSetup);
+    security.onlyFields(input, ['token', 'otp']);
+    sessions.limit('totp-complete:' + ip, 20, 15 * 60_000);
+    const owner = authenticator.complete(input.token, input.otp);
+    const account = owner && db.users.find(item => item.id === owner && item.status === 'ACTIVE' && !item.requiresSetup);
     if (!account) return fail(res, 401, 'Code incorrect ou expiré.');
-    audit(account, 'otp_login', 'user', account.id); persist();
+    audit(account, 'totp_login', 'user', account.id); persist();
     return send(res, 200, { user: safeUser(account) }, sessions.login(req, account.id));
   }
   if (route === '/api/auth/reset' && req.method === 'POST') {
@@ -436,6 +421,7 @@ async function api(req, res, url) {
     audit(user, 'password_reset', 'user', user.id);
     persist(() => {
       recovery.consume(owner, input.token);
+      authenticator.disable(owner);
       sessions.revoke(owner);
       sessions.reset('login:' + user.email.toLowerCase());
     });
@@ -467,6 +453,33 @@ async function api(req, res, url) {
   if (route.startsWith('/api/admin/')) req.area = 'admin';
   const user = requireAuth(req, res);
   if (!user) return;
+  if (route === '/api/auth/totp/setup' && req.method === 'POST') {
+    security.onlyFields(input, ['currentPassword']);
+    sessions.limit('totp-setup:' + user.id, 5, 15 * 60_000);
+    if (typeof input.currentPassword !== 'string' || !input.currentPassword) return fail(res, 400, 'Mot de passe actuel requis.');
+    const derived = await security.derive(input.currentPassword, user.salt, !user.passwordVersion);
+    if (!crypto.timingSafeEqual(derived, Buffer.from(user.hash, 'hex'))) return fail(res, 403, 'Mot de passe actuel incorrect.');
+    const setup = authenticator.begin(user.id, user.email);
+    audit(user, 'totp_setup_started', 'user', user.id); persist();
+    return send(res, 200, setup);
+  }
+  if (route === '/api/auth/totp/confirm' && req.method === 'POST') {
+    security.onlyFields(input, ['otp']);
+    sessions.limit('totp-confirm:' + user.id, 8, 15 * 60_000);
+    if (!authenticator.confirm(user.id, input.otp)) return fail(res, 400, 'Code incorrect. Vérifiez l’heure de votre téléphone.');
+    audit(user, 'totp_enabled', 'user', user.id); persist();
+    return send(res, 200, { ok: true });
+  }
+  if (route === '/api/auth/totp/disable' && req.method === 'POST') {
+    security.onlyFields(input, ['currentPassword']);
+    sessions.limit('totp-disable:' + user.id, 5, 15 * 60_000);
+    if (typeof input.currentPassword !== 'string' || !input.currentPassword) return fail(res, 400, 'Mot de passe actuel requis.');
+    const derived = await security.derive(input.currentPassword, user.salt, !user.passwordVersion);
+    if (!crypto.timingSafeEqual(derived, Buffer.from(user.hash, 'hex'))) return fail(res, 403, 'Mot de passe actuel incorrect.');
+    authenticator.disable(user.id);
+    audit(user, 'totp_disabled', 'user', user.id); persist(() => sessions.revoke(user.id));
+    return send(res, 200, { ok: true }, { 'Set-Cookie': sessions.logout(req) });
+  }
   if (route === '/api/auth/password' && req.method === 'POST') {
     req.area = 'login';
     security.onlyFields(input, ['currentPassword', 'password']);

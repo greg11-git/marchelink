@@ -31,7 +31,7 @@ La version locale fonctionne sur la boucle locale de l’ordinateur. Les tests o
 
 ## Actions vérifiées
 
-**Résultat local — 16 tests réussis sur 16 sous Node.js 24.24.0.** La page d’accueil locale et la prévisualisation HTTPS ont répondu avec le statut 200 et la politique de sécurité du contenu. Le contrôle de santé local a réussi. SQLite a retourné `ok` au contrôle rapide et aucune violation de clé étrangère. Les cinq profils préchargés de la base de démonstration attendent leur activation individuelle et la connexion directe de démonstration est désactivée.
+**Résultat local — 17 tests réussis sur 17 sous Node.js 24.24.0.** La page d’accueil locale et la prévisualisation HTTPS ont répondu avec le statut 200 et la politique de sécurité du contenu. Le contrôle de santé local a réussi. SQLite a retourné `ok` au contrôle rapide et aucune violation de clé étrangère. Les cinq profils préchargés de la base de démonstration attendent leur activation individuelle et la connexion directe de démonstration est désactivée.
 
 Les 15 tests automatisés vérifient les réponses du serveur, le rendu des écrans avec les données des quatre rôles et la présence des traitements associés aux actions et formulaires. Dans le navigateur, le contrôle manuel a porté sur l’inscription d’un acheteur, l’affichage de caractères spéciaux, la conservation de la session après actualisation, la modification du profil et la déconnexion.
 
@@ -42,7 +42,7 @@ Les 15 tests automatisés vérifient les réponses du serveur, le rendu des écr
 | Transporteur | Activation par invitation, consultation des missions, collecte, trajet, livraison et changement de mot de passe |
 | Administration | Examen des fournisseurs, suspension, invitation et affectation, validation et refus d’un paiement, résolution d’un litige, modération des avis, incidents et export CSV |
 
-Depuis le contrôle initial, les photos d’offres, les codes promotionnels et la connexion par code e-mail ont été ajoutés. Leur test d’intégration porte le total à **16 tests réussis sur 16**. Les photos sont décodées et réencodées en WebP. Les codes promotionnels sont plafonnés, expirent et sont comptés transactionnellement. Le code e-mail est valable dix minutes et utilisable une fois. Son envoi réel exige une clé Resend et un domaine expéditeur vérifié, indisponibles dans cet environnement local. Les paiements, les invitations et les alertes externes requièrent respectivement une vérification humaine, une transmission privée et un éventuel service de supervision. Aucun fonds n’a été transféré.
+Depuis le contrôle initial, les photos d’offres, les codes promotionnels et les codes d’application d’authentification ont été ajoutés. Leur test d’intégration porte le total à **17 tests réussis sur 17**. Les photos sont décodées et réencodées en WebP. Les codes promotionnels sont plafonnés, expirent et sont comptés transactionnellement. Le code d’authentification est demandé après le mot de passe, limité en tentatives et protégé contre la réutilisation. Les clés personnelles sont chiffrées avec une clé locale distincte. Les paiements, les invitations et les alertes externes requièrent respectivement une vérification humaine, une transmission privée et un éventuel service de supervision. Aucun fonds n’a été transféré.
 
 ## Recherche de secrets
 

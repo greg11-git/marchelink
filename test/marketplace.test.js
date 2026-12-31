@@ -157,7 +157,7 @@ test('le catalogue fixe le total, le paiement est déclaré puis vérifié une s
   assert.equal(snapshot.data.products.find(p => p.id === offer.data.product.id).stock, 6);
 });
 
-test('photos, remises et connexion par code sont contrôlées de bout en bout', async () => {
+test('photos et remises sont contrôlées de bout en bout', async () => {
   const seller = await register('seller', 'seller-features@example.test');
   const buyer = await register('buyer', 'buyer-features@example.test');
   assert.equal((await request('PATCH', '/api/admin/users/' + seller.data.user.id + '/verification', admin.cookie, { status: 'APPROVED' })).status, 200);
@@ -178,29 +178,44 @@ test('photos, remises et connexion par code sont contrôlées de bout en bout', 
   assert.equal(order.data.order.total, 16000);
   assert.equal((await request('POST', '/api/orders', buyer.cookie, { productId: offer.data.product.id, quantity: '1', code: 'ACHAT20' })).status, 400);
   assert.equal((await request('GET', '/api/bootstrap', buyer.cookie)).data.products.find(p => p.id === offer.data.product.id).photoUrl, photoPath);
-  const previous = global.fetch;
-  const key = process.env.OTP_RESEND_API_KEY;
-  const from = process.env.OTP_FROM_EMAIL;
-  let sentCode;
-  process.env.OTP_RESEND_API_KEY = 'test-key';
-  process.env.OTP_FROM_EMAIL = 'login@example.test';
-  global.fetch = async (_url, options) => {
-    sentCode = /\b\d{6}\b/.exec(JSON.parse(options.body).text)?.[0];
-    return { ok: true };
-  };
-  try {
-    assert.equal((await request('POST', '/api/auth/otp/request', null, { email: buyer.data.user.email })).status, 200);
-    assert.ok(sentCode);
-    assert.equal((await request('POST', '/api/auth/otp/verify', null, { email: buyer.data.user.email, otp: '000000' })).status, 401);
-    const login = await request('POST', '/api/auth/otp/verify', null, { email: buyer.data.user.email, otp: sentCode });
-    assert.equal(login.status, 200);
-    assert.equal(login.data.user.id, buyer.data.user.id);
-    assert.equal((await request('POST', '/api/auth/otp/verify', null, { email: buyer.data.user.email, otp: sentCode })).status, 401);
-  } finally {
-    global.fetch = previous;
-    if (key === undefined) delete process.env.OTP_RESEND_API_KEY; else process.env.OTP_RESEND_API_KEY = key;
-    if (from === undefined) delete process.env.OTP_FROM_EMAIL; else process.env.OTP_FROM_EMAIL = from;
+});
+
+test('un compte peut activer un authentificateur et doit présenter le code après son mot de passe', async () => {
+  const pass = password();
+  const email = 'totp-user@example.test';
+  const account = await request('POST', '/api/auth/register', null, { role: 'buyer', name: 'Camille Martin', company: 'Entreprise test', email, password: pass });
+  assert.equal(account.status, 201);
+  assert.equal((await request('POST', '/api/auth/totp/setup', account.cookie, { currentPassword: 'incorrect' })).status, 403);
+  const setup = await request('POST', '/api/auth/totp/setup', account.cookie, { currentPassword: pass });
+  assert.equal(setup.status, 200);
+  assert.match(setup.data.uri, /^otpauth:\/\/totp\//);
+  const secret = setup.data.secret;
+  let bits = 0, value = 0;
+  const bytes = [];
+  for (const character of secret) {
+    value = (value << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(character);
+    bits += 5;
+    if (bits >= 8) { bits -= 8; bytes.push((value >>> bits) & 255); }
   }
+  const { totp } = require('../authenticator');
+  const moment = Date.now();
+  const current = Math.floor(moment / 30000);
+  assert.equal((await request('POST', '/api/auth/totp/confirm', account.cookie, { otp: totp(Buffer.from(bytes), current) })).status, 200);
+  assert.equal((await request('GET', '/api/bootstrap', account.cookie)).data.totpEnabled, true);
+  const first = await request('POST', '/api/auth/login', null, { email, password: pass });
+  assert.equal(first.data.requiresOtp, true);
+  assert.equal(first.cookie, undefined);
+  assert.equal((await request('POST', '/api/auth/totp/complete', null, { token: first.data.challenge, otp: '000000' })).status, 401);
+  const originalNow = Date.now;
+  Date.now = () => moment + 31000;
+  try {
+    const verified = await request('POST', '/api/auth/totp/complete', null, { token: first.data.challenge, otp: totp(Buffer.from(bytes), current + 1) });
+    assert.equal(verified.status, 200);
+    assert.equal(verified.data.user.id, account.data.user.id);
+    assert.equal((await request('POST', '/api/auth/totp/complete', null, { token: first.data.challenge, otp: totp(Buffer.from(bytes), current + 1) })).status, 401);
+    assert.equal((await request('POST', '/api/auth/totp/disable', verified.cookie, { currentPassword: pass })).status, 200);
+  } finally { Date.now = originalNow; }
+  assert.equal((await request('POST', '/api/auth/login', null, { email, password: pass })).data.user.id, account.data.user.id);
 });
 
 test('les commandes utilisent des entiers exacts et une liste de champs fermée', () => {

@@ -1,14 +1,11 @@
 'use strict';
-const crypto = require('node:crypto');
 const sharp = require('sharp');
 
 function createFeatures(sqlite) {
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS product_photos (product_id TEXT PRIMARY KEY, mime TEXT NOT NULL, image BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS promo_codes (code TEXT PRIMARY KEY, percent INTEGER NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
-    CREATE TABLE IF NOT EXISTS email_otps (email TEXT PRIMARY KEY, nonce TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
   `);
-  const digest = value => crypto.createHash('sha256').update(value).digest('hex');
   async function photo(data) {
     if (typeof data !== 'string' || data.length > 1400000) return null;
     const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
@@ -40,21 +37,6 @@ function createFeatures(sqlite) {
     usePromo(code) {
       const result = sqlite.prepare('UPDATE promo_codes SET used=used+1 WHERE code=? AND active=1 AND used<max_uses AND expires_at>?').run(code, new Date().toISOString());
       if (!result.changes) throw new Error('Code promotionnel épuisé.');
-    },
-    issueOtp(email, code) {
-      const nonce = crypto.randomBytes(16).toString('hex');
-      sqlite.prepare('INSERT INTO email_otps(email,nonce,digest,expires,attempts) VALUES(?,?,?,?,0) ON CONFLICT(email) DO UPDATE SET nonce=excluded.nonce,digest=excluded.digest,expires=excluded.expires,attempts=0')
-        .run(email, nonce, digest(nonce + code), Date.now() + 10 * 60_000);
-    },
-    consumeOtp(email, code) {
-      const row = sqlite.prepare('SELECT * FROM email_otps WHERE email=?').get(email);
-      if (!row || row.expires < Date.now() || row.attempts >= 5) return false;
-      sqlite.prepare('UPDATE email_otps SET attempts=attempts+1 WHERE email=?').run(email);
-      const actual = Buffer.from(digest(row.nonce + code), 'hex');
-      const expected = Buffer.from(row.digest, 'hex');
-      if (!crypto.timingSafeEqual(actual, expected)) return false;
-      sqlite.prepare('DELETE FROM email_otps WHERE email=?').run(email);
-      return true;
     }
   };
 }
