@@ -17,6 +17,7 @@ Object.assign(process.env, {
   NODE_ENV: 'production', APP_ORIGIN: origin, DATABASE_PATH: path.join(directory, 'test.sqlite'),
   HOST: '127.0.0.1', INITIAL_ADMIN_EMAIL: 'admin@example.test', INITIAL_ADMIN_PASSWORD: password()
 });
+const adminPassword = process.env.INITIAL_ADMIN_PASSWORD;
 const server = require('../server');
 const security = require('../security');
 const { checkPages, checkBindings } = require('./interface');
@@ -52,7 +53,7 @@ async function register(role, email, address = '192.0.2.1') {
 before(async () => {
   await promisify(server.listen.bind(server))(0, '127.0.0.1');
   port = server.address().port;
-  admin = await request('POST', '/api/auth/login', null, { email: process.env.INITIAL_ADMIN_EMAIL, password: process.env.INITIAL_ADMIN_PASSWORD });
+  admin = await request('POST', '/api/auth/login', null, { email: process.env.INITIAL_ADMIN_EMAIL, password: adminPassword });
   assert.equal(admin.status, 200);
 });
 after(async () => {

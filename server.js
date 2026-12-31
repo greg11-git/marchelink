@@ -189,6 +189,7 @@ function loadDatabase() {
 }
 
 let db = loadDatabase();
+delete process.env.INITIAL_ADMIN_PASSWORD;
 // Old fixture credentials were shared publicly. Require individual enrollment.
 const expiredFixtures = db.users.filter(u => DEMO_IDS.has(u.id) && !u.passwordVersion && !u.requiresSetup);
 if (expiredFixtures.length) {

@@ -70,6 +70,17 @@ Le MVP utilise SQLite. `db/schema.sql` décrit un schéma PostgreSQL cible. Une 
 
 ## Mise en ligne
 
-Le fichier `render.yaml` prépare un service Render avec une adresse `onrender.com` en HTTPS et un volume SQLite persistant. Ce volume demande une formule payante. Avant l’ouverture au public, configurez les quatre variables demandées par le Blueprint, contrôlez le coût et effectuez une sauvegarde. Le serveur utilise `RENDER_EXTERNAL_URL` pour vérifier l’origine HTTPS. Si vous ajoutez un domaine personnalisé plus tard, définissez `APP_ORIGIN` sur son URL HTTPS exacte et configurez ses DNS dans Render.
+La base de données reste sur cet ordinateur dans `data/`. Une adresse HTTPS temporaire peut être créée avec [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) vers un serveur local en mode production. Cette adresse change à chaque démarrage et cesse de fonctionner lorsque le tunnel ou l’ordinateur s’arrête. Cloudflare indique que cette formule sert aux essais. Pour une adresse publique stable, il faudra un domaine et un tunnel Cloudflare permanent relié à ce même serveur local. Sauvegardez régulièrement le fichier SQLite.
 
-Les accès locaux de démonstration ne sont pas transférés au service public. Le premier administrateur est créé depuis `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` sur une nouvelle base. Retirez le mot de passe initial des variables du service après ce démarrage. Vérifiez la connexion, une commande, une photo et l’envoi d’un code sur l’adresse publique avant de diffuser le lien.
+Les accès locaux de démonstration ne sont pas transférés au service public. Le premier administrateur est créé depuis `INITIAL_ADMIN_EMAIL` et `INITIAL_ADMIN_PASSWORD` sur une nouvelle base locale. Le serveur retire ensuite le mot de passe initial de son environnement. Vérifiez la connexion, une commande, une photo et l’envoi d’un code sur l’adresse publique avant de diffuser le lien.
+
+Pour activer l’administrateur de la prévisualisation locale, exécutez ces commandes dans un terminal privé du projet, puis ouvrez le lien affiché pour choisir votre mot de passe. Remplacez l’adresse HTTPS si le tunnel a changé.
+
+```powershell
+$env:NODE_ENV = 'production'
+$env:APP_ORIGIN = 'https://ranger-relate-knight-klein.trycloudflare.com'
+$env:DATABASE_PATH = (Resolve-Path 'data/marchelink.public-preview.sqlite').Path
+npm.cmd run reset-link -- gregorynouebissi@gmail.com
+```
+
+Le lien expire après 15 minutes. Ce terminal n’a pas besoin de connaître le mot de passe initial créé au premier démarrage.

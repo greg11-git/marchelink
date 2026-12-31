@@ -11,7 +11,6 @@ const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const sessionLifetime = 12 * 60 * 60 * 1000;
 const scryptOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const production = process.env.NODE_ENV === 'production';
-const renderHost = production && process.env.RENDER_EXTERNAL_URL ? new URL(process.env.RENDER_EXTERNAL_URL) : null;
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 const cookieName = production ? '__Host-ml_session' : 'ml_session';
 const cookieFlags = '; Path=/; HttpOnly; SameSite=Lax' + (production ? '; Secure' : '');
@@ -19,7 +18,7 @@ const problem = (status, message) => Object.assign(new Error(message), { status 
 
 function publicOrigin() {
   if (!production) return null;
-  const origin = process.env.APP_ORIGIN || renderHost?.origin;
+  const origin = process.env.APP_ORIGIN;
   const url = origin && URL.canParse(origin) ? new URL(origin) : null;
   if (!url || url.protocol !== 'https:' || url.origin !== origin) {
     throw new Error('APP_ORIGIN doit être une origine HTTPS, sans chemin ni barre finale.');
@@ -35,7 +34,7 @@ function configuration() {
   if (production && (env.DEBUG || env.NODE_DEBUG)) throw new Error('Désactivez DEBUG et NODE_DEBUG en production.');
   if (production && env.NODE_TLS_REJECT_UNAUTHORIZED === '0') throw new Error('La vérification TLS est requise en production.');
   const host = env.HOST ?? '127.0.0.1';
-  if (!['127.0.0.1', 'localhost', '::1'].includes(host) && !(renderHost && host === '0.0.0.0')) throw new Error('Le serveur doit écouter sur la boucle locale ou sur le réseau privé de Render.');
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) throw new Error('Le serveur doit écouter sur la boucle locale.');
   const port = integer(env.PORT ?? '4175');
   if (!port || port > 65535) throw new Error('PORT invalide.');
   const origin = publicOrigin();
@@ -53,11 +52,11 @@ function configuration() {
 
 function clientAddress(req) {
   const address = req.socket.remoteAddress;
-  if (!renderHost && !['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(address)) throw problem(403, 'Connexion refusée.');
+  if (!['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(address)) throw problem(403, 'Connexion refusée.');
   if (!production) return address;
   // The local TLS terminator must overwrite these headers, never append to them.
   if (req.headers['x-forwarded-proto'] !== 'https') throw problem(403, 'Connexion HTTPS requise.');
-  const client = renderHost ? (req.headers['cf-connecting-ip'] ?? address) : (req.headers['x-real-ip'] ?? address);
+  const client = req.headers['x-real-ip'] ?? address;
   if (!net.isIP(client)) throw problem(403, 'Adresse réseau invalide.');
   return net.isIPv6(client) ? new URL('http://[' + client + ']').hostname : client;
 }

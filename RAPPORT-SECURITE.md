@@ -31,7 +31,7 @@ La version locale fonctionne sur la boucle locale de l’ordinateur. Les tests o
 
 ## Actions vérifiées
 
-**Résultat local — 15 tests réussis sur 15 sous Node.js 24.24.0.** Après redémarrage sur le port 4175, la page d’accueil a répondu avec le statut 200 et la politique de sécurité du contenu. Le contrôle de santé a réussi. SQLite a retourné `ok` au contrôle rapide et aucune violation de clé étrangère. Les cinq profils préchargés attendent leur activation individuelle et la connexion directe de démonstration est désactivée.
+**Résultat local — 16 tests réussis sur 16 sous Node.js 24.24.0.** La page d’accueil locale et la prévisualisation HTTPS ont répondu avec le statut 200 et la politique de sécurité du contenu. Le contrôle de santé local a réussi. SQLite a retourné `ok` au contrôle rapide et aucune violation de clé étrangère. Les cinq profils préchargés de la base de démonstration attendent leur activation individuelle et la connexion directe de démonstration est désactivée.
 
 Les 15 tests automatisés vérifient les réponses du serveur, le rendu des écrans avec les données des quatre rôles et la présence des traitements associés aux actions et formulaires. Dans le navigateur, le contrôle manuel a porté sur l’inscription d’un acheteur, l’affichage de caractères spéciaux, la conservation de la session après actualisation, la modification du profil et la déconnexion.
 
@@ -54,6 +54,6 @@ Les références détectées comprennent un ancien mot de passe partagé de dém
 
 La version Node.js installée initialement sur le PC était 24.14.1. Pour Marchélink, la distribution Windows x64 de Node.js 24.24.0 a été vérifiée avec l’empreinte SHA-256 publiée et la signature Authenticode, puis installée localement dans le projet. La version de référence est inscrite dans `.node-version`. [Bulletin de sécurité Node.js du 9 décembre 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
 
-Les instructions de démarrage, d’activation des comptes et de configuration du proxy se trouvent dans [le guide du projet](README.md). Pour reproduire les contrôles locaux, exécutez `npm test` puis `npm audit`. Le contrôle porte sur cette version du code et les scénarios décrits. Le dépôt contient une configuration Render pour une instance payante avec volume persistant. L’application n’est pas encore publiée sur une adresse publique.
+Les instructions de démarrage, d’activation des comptes et de configuration du proxy se trouvent dans [le guide du projet](README.md). Pour reproduire les contrôles locaux, exécutez `npm test` puis `npm audit`. Le contrôle porte sur cette version du code et les scénarios décrits. La base de données reste sur l’ordinateur de l’utilisateur. La prévisualisation dispose d’une adresse HTTPS temporaire. Une adresse publique permanente demande un tunnel stable et un domaine.
 
 Les choix de hachage, de récupération de compte et de protection des écritures s’appuient sur les guides OWASP. [Mots de passe](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [Récupération](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) · [Protection CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
